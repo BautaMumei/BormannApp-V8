@@ -2,7 +2,8 @@
 // Habitudes du cirque, dans l'ordre où chaque zone se remplit :
 // - Plein face (FD, FG) : du centre vers l'extérieur.
 // - Face côté et côté : du bout de la section en revenant vers la face.
-// - Loges, clients : 6, 7, 5, 8 d'abord, puis vers l'arrière. Groupes : en partant de l'arrière.
+// - Loges, site officiel et caisse : 6, 7, 5, 8 d'abord, puis vers l'arrière.
+//   Groupes et revendeurs : 9 et 4 d'abord, puis vers l'arrière ; celles de face en dernier.
 // - Balcons, clients : 1, 2, 3 puis 6 à 16 ; les 4 et 5, moins bonne vue, en dernier.
 //   Un balcon entier par réservation tant qu'il en reste, sinon deux par balcon.
 // - Balcons, groupes et anniversaires : à partir du 6 vers l'arrière, sur des balcons qui se suivent ;
@@ -59,10 +60,17 @@ const sens = (s) => {
   return id.startsWith('face_cote') || id.startsWith('cote') ? 1 - p : p;
 };
 const LOGES_CLIENT = ['6', '7', '5', '8', '4', '9', '3', '10', '2', '11', '1', '12', '0D', '0G'];
+const LOGES_REVENDEUR = ['9', '4', '10', '3', '11', '2', '12', '1', '8', '5', '7', '6', '0D', '0G'];
+const estRevendeur = (source) => !!source && !['groupe', 'site', 'caisse'].includes(source);
+function rangLoge(sector, type, source) {
+  if (type === 'client') return (estRevendeur(source) ? LOGES_REVENDEUR : LOGES_CLIENT).indexOf(sector.short) * 0.25;
+  const n = numero(sector);
+  return n === 0 ? 5 : n >= 9 ? (n - 9) * 0.15 : n <= 4 ? (4 - n) * 0.15 : 3 + Math.min(n - 5, 8 - n) * 0.3;
+}
 // Priorité d'une section : plus c'est bas, plus elle passe tôt
-function priorite(sector, type) {
+function priorite(sector, type, source) {
   const { id, cat } = sector, client = type === 'client';
-  if (cat === 'loge') { const i = LOGES_CLIENT.indexOf(sector.short); return client ? i * 0.25 : i > 11 ? 3 : (11 - i) * 0.15; }
+  if (cat === 'loge') return rangLoge(sector, type, source);
   if (cat === 'balcon') return rangBalcon(sector, type) * 0.1;
   if (cat === 'face') return id.startsWith('face_cote') === client ? 1.6 : 0;
   return id.startsWith('arriere') ? (client ? 2.5 : 1.2) : 0;
@@ -153,7 +161,7 @@ function placeCost(seats, ctx) {
     // Déplacement manuel ou ajout à côté : on reste près du point demandé
     c += mean(seats.map((s) => Math.hypot(s.x - ctx.target.x, s.y - ctx.target.y))) / 40;
   } else if (ctx.type === 'client') {
-    c += mean(seats.map((s) => priorite(s.sector, 'client') + sens(s) * 0.8)) + (gradin ? Math.abs(row - 3) * 0.06 : (row - 1) * 0.1);
+    c += mean(seats.map((s) => priorite(s.sector, 'client', ctx.source) + sens(s) * 0.8)) + (gradin ? Math.abs(row - 3) * 0.06 : (row - 1) * 0.1);
   } else {
     c += mean(seats.map((s) => priorite(s.sector, 'groupe') + sens(s) * 0.5)) + (gradin ? (6 - row) * 0.02 : 0);
   }
@@ -424,7 +432,7 @@ export function optimizeAll(venue, groups, fixed, blocked, opts = {}, budgetMs =
     let cost = 0;
     for (const { g, c, n } of order) {
       const r = placePart(venue, c, n, taken, {
-        type: g.type, side: sides[g.id], avoidRows: opts.avoidRows, qui: (id) => (out[id] || fixed[id])?.split(':')[0],
+        type: g.type, source: g.source, side: sides[g.id], avoidRows: opts.avoidRows, qui: (id) => (out[id] || fixed[id])?.split(':')[0],
         // Essai : ce groupe descend au 1er rang si cela évite d'en couper un autre dans la section
         lowOk: it > 0 && rnd() < 0.3,
       });

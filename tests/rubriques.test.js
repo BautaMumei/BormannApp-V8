@@ -5,7 +5,7 @@ import * as S from '../src/core/seance.js';
 import { agenda, aCommander, conflits, grilleMois, lundi } from '../src/core/activites.js';
 import { estimer, frequentation, lireTarifs, mouvements, semaineDe, totaliser } from '../src/core/finances.js';
 import { enLignes, importer, interpreter, rapprocher } from '../src/core/importpdf.js';
-import { LIEU, cadre, coursivesHabituelles, espaceDe, nettoyer, MODELES, capacite, detailZone, echelle, metre, numeroter, objet, planVide } from '../src/core/amenagement.js';
+import { ABORDS, LIEU, hallHabituel, cadre, coursivesHabituelles, espaceDe, nettoyer, MODELES, capacite, detailZone, echelle, metre, numeroter, objet, planVide } from '../src/core/amenagement.js';
 import { CONDAMNEES, dates, materialiser, prevu, programme, reglagesSpectacle } from '../src/core/programme.js';
 import * as C from '../src/core/commerce.js';
 import * as P from '../src/core/personnel.js';
@@ -136,6 +136,17 @@ test('événement : pont, espaces choisis, plan reçu d’un client nettoyé', (
   const s = nettoyer({ loge: 1e9, espaces: ['hall', 'cave'], zones: { 'loge-1': 'tables', face_gauche: [1, 9], x: { a: 1 } }, objets: [{ t: 'ronde', x: 'NaN', w: -5, nom: 'a'.repeat(500) }, { t: 'constructor' }, null, 5] });
   assert.deepEqual([s.loge, s.espaces, s.zones, s.objets.length, s.objets[0].x, s.objets[0].nom.length], [12, ['hall'], { 'loge-1': 'tables' }, 1, 0, 60]);
   assert.deepEqual(nettoyer(null).objets, []);
+});
+
+test('plan du site : hall meublé, SAS, coursives, rien ne se chevauche', () => {
+  const m = hallHabituel(LIEU);
+  assert.ok(m.length > 20 && m.every((o) => espaceDe(o, LIEU) === 'hall'));
+  const petit = { ...LIEU, hall: { ...LIEU.hall, w: 34, h: 17 } };
+  assert.ok(Math.abs(hallHabituel(petit)[0].h - m[0].h * (17 / 34.5)) < 0.02, 'le mobilier suit la taille du hall');
+  const r = ['sas', 'hall', 'annexe', 'terrain1', 'terrain2'].map((k) => LIEU[k]).concat(ABORDS.batiments.map((b) => ({ ...b, x: b.x + b.w / 2, y: b.y + b.h / 2 })));
+  for (const a of r) for (const b of r) if (a !== b) assert.ok(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 0.3 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2 - 0.3, `${a.nom} et ${b.nom}`);
+  assert.equal(nettoyer({ objets: m }).objets.length, m.length);
+  assert.equal(capacite(V, { ...planVide(), espaces: ['abords'] }).total, 0);
 });
 
 test('commerce : TVA par taux, acompte, solde, avoir, jamais compté deux fois', () => {

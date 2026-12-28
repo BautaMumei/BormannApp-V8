@@ -327,7 +327,7 @@ input[type=range] { padding: 0; accent-color: var(--gold); } .objets button { mi
 /* ---------- V8 ---------- */
 .amenagement { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); } .am-vues { padding: 6px 14px; border-bottom: 1px solid var(--line); } .am-vues .puces { margin: 0; align-items: center; } .am-vues select { min-height: 36px; padding: 2px 8px; width: auto; } .am-vues .am-alerte { padding: 6px 0 0; }
 .am-recu { margin: 0 0 6px; } .puces .mis { background: var(--gold); color: #14102f; font-weight: 600; } .puces .off { opacity: .55; }
-.am-espace { cursor: pointer; } .am-espace rect { fill: #1b1733; stroke: #6f679a; stroke-width: 1.2; } .am-espace.dehors rect { fill: #14291c; stroke: #4c8a5f; } .am-espace.sel rect { stroke: var(--gold); stroke-width: 3; } .am-espace.coursives circle { fill: none; stroke: #211b40; } .am-espace.coursives.sel circle { stroke: #3a3160; } .plan-svg .am-espace text { font-size: 10px; font-weight: 600; fill: #cfc8ee; pointer-events: none; }
+.am-espace { cursor: pointer; } .am-espace rect { fill: #1b1733; stroke: #6f679a; stroke-width: 1.2; } .am-espace.dehors rect { fill: #14291c; stroke: #4c8a5f; } .am-espace.sel rect { stroke: var(--gold); stroke-width: 3; } .am-espace.coursives circle { fill: none; stroke: #211b40; } .am-espace.coursives.sel circle { stroke: #3a3160; } .plan-svg .am-espace.coursives text, .plan-svg .am-mat text { font-size: 10px; } .plan-svg .am-espace text { font-weight: 600; fill: #cfc8ee; pointer-events: none; }
 .am-pont rect { fill: #b98a52; stroke: #ffe3b3; stroke-width: 1; } .am-pont path { stroke: #7b5527; stroke-width: 1; } .plan-svg .am-pont text { font-size: 9px; font-weight: 700; fill: #1f1230; }
 .client-page { height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } .client-titre { flex: 1; font-weight: 600; }
 .verrou { max-width: 480px; margin: 5vh auto; } .filtres { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; } .filtres input[type=search] { flex: 1 1 220px; } .filtres select, .filtres input[type=date] { width: auto; } .somme { white-space: nowrap; font-variant-numeric: tabular-nums; } .qui select { width: auto; }
@@ -339,3 +339,10 @@ input[type=range] { padding: 0; accent-color: var(--gold); } .objets button { mi
   .lignes-doc li { grid-template-columns: repeat(4, minmax(0, 1fr)); } .lignes-doc b { grid-column: 1 / 4; text-align: left; }
   .am-vues { padding: 6px 10px; } .am-vues .puces { flex-wrap: nowrap; overflow-x: auto; } .am-vues .puces > * { flex: none; } .client-titre { font-size: 14px; } .filtres label { flex: 1; }
 }
+
+/* Un seul champ : on tape le nombre à gauche, la flèche à droite ouvre la liste */
+.combo { position: relative; margin-top: 4px; } .f .combo input { margin: 0; width: 100%; padding-right: 76px; appearance: textfield; -moz-appearance: textfield; font-size: 20px; } .combo input::-webkit-inner-spin-button, .combo input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.f .combo select { position: absolute; inset: 0 0 0 auto; width: 64px; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; } .combo span { position: absolute; inset: 1px 1px 1px auto; width: 62px; display: grid; place-items: center; font-size: 24px; border-left: 1px solid var(--line); pointer-events: none; } .combo select:focus-visible + span { outline: 3px solid var(--gold); border-radius: 8px; }
+
+.am-cloison { stroke: #cfc8ee; stroke-width: 2.5; } .am-rideau { stroke: #e2414f; stroke-width: 2.5; stroke-dasharray: 6 5; } .am-espace .am-mat rect { fill: #6f679a; stroke: none; }
+.am-abords { pointer-events: none; } .am-abords rect { fill: #0f0d22; stroke: #453f6b; stroke-width: 1.5; } .am-abords path { fill: none; stroke: #6f679a; stroke-width: 3; stroke-dasharray: 26 12; } .plan-svg .am-abords text { fill: #958dbd; }

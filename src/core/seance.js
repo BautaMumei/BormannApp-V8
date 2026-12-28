@@ -1,6 +1,7 @@
 // Toutes les règles d'une séance, sans aucune dépendance à l'interface ni au stockage.
 // Chaque fonction reçoit une séance et en renvoie une nouvelle : on pourra ainsi brancher
 // une base partagée ou une application mobile sans réécrire ces règles.
+import { resserrerCote } from './cote.js';
 import { CATS, CAT_KEYS, LINES, LINE_KEYS, RANGS, isGradin } from './venue.js';
 import { centroid, optimizeAll, placePart, sideOf } from './placement.js';
 
@@ -93,7 +94,7 @@ function fill(doc, venue, g) {
     const own = seatsOf({ seats }, venue, g.id, c);
     const need = g.n[c] - own.length;
     if (need <= 0) continue;
-    const r = placePart(venue, c, need, taken, { type: g.type, side: sideOf(seatsOf({ seats }, venue, g.id)), avoidRows: doc.opts.avoidRows, target: own.length ? centroid(own) : null, qui: quiDe(seats) });
+    const r = placePart(venue, c, need, taken, { type: g.type, source: g.source, side: sideOf(seatsOf({ seats }, venue, g.id)), avoidRows: doc.opts.avoidRows, target: own.length ? centroid(own) : null, qui: quiDe(seats) });
     for (const s of r.seats) { seats[s.id] = `${g.id}:${c}`; taken.add(s.id); }
   }
   return { ...doc, seats };
@@ -112,10 +113,21 @@ export function addReservations(doc, venue, list, { place = true } = {}) {
   });
   let d = { ...doc, groups: [...doc.groups, ...groups] };
   if (place) {
-    if (groups.length > 1 && !doc.groups.length) d = { ...d, seats: optimizeAll(venue, groups, {}, d.blocked, d.opts) };
-    else for (const g of [...groups].sort((a, b) => sum(b.n) - sum(a.n))) d = fill(d, venue, g);
+    if (groups.length > 1 && !doc.groups.length) d = { ...d, seats: resserrerCote(venue, groups, optimizeAll(venue, groups, {}, d.blocked, d.opts), d.blocked, d.opts) };
+    else {
+      for (const g of [...groups].sort((a, b) => sum(b.n) - sum(a.n))) d = fill(d, venue, g);
+      d = serrerCote(d, venue, groups);
+    }
   }
   return { doc: d, groups, lost: place ? groups.reduce((t, g) => t + missing(d, venue, g).reduce((s, [, k]) => s + k, 0), 0) : 0 };
+}
+
+// Un ajout qui laisse un groupe de côté en morceaux fait resserrer les autres groupes de côté.
+// Ceux qui sont arrivés ou déplacés à la main ne bougent pas, et plus personne ne bouge une fois l'accueil ouvert.
+function serrerCote(doc, venue, neufs) {
+  if (doc.etat !== 'preparation' || !neufs.some((g) => seatsOf(doc, venue, g.id).some((s) => s.cat === 'cote'))) return doc;
+  const seats = resserrerCote(venue, doc.groups.filter((g) => !isFixed(g)), doc.seats, doc.blocked, doc.opts);
+  return seats === doc.seats ? doc : { ...doc, seats };
 }
 
 export function editReservation(doc, venue, g, patch) {
@@ -153,11 +165,11 @@ export function optimize(doc, venue) {
   const free = doc.groups.filter((g) => !isFixed(g));
   const ids = new Set(free.map((g) => g.id));
   const fixed = without(doc.seats, (v) => ids.has(v.split(':')[0]));
-  return { doc: free.length ? { ...doc, seats: { ...fixed, ...optimizeAll(venue, free, fixed, doc.blocked, doc.opts) } } : doc, moved: free.length, kept: doc.groups.length - free.length };
+  return { doc: free.length ? { ...doc, seats: resserrerCote(venue, free, { ...fixed, ...optimizeAll(venue, free, fixed, doc.blocked, doc.opts) }, doc.blocked, doc.opts) } : doc, moved: free.length, kept: doc.groups.length - free.length };
 }
 export function placeElsewhere(doc, venue, g, line, cat, k) {
   const free = venue.ring[cat].flatMap((s) => s.seats).filter((s) => !takenOf(doc).has(s.id)).length;
-  const r = placePart(venue, cat, Math.min(k, free), takenOf(doc), { type: g.type, avoidRows: doc.opts.avoidRows, side: sideOf(seatsOf(doc, venue, g.id)), qui: quiDe(doc.seats) });
+  const r = placePart(venue, cat, Math.min(k, free), takenOf(doc), { type: g.type, source: g.source, avoidRows: doc.opts.avoidRows, side: sideOf(seatsOf(doc, venue, g.id)), qui: quiDe(doc.seats) });
   return { doc: { ...doc, seats: { ...doc.seats, ...Object.fromEntries(r.seats.map((s) => [s.id, `${g.id}:${line}`])) } }, seats: r.seats };
 }
 export function moveTo(doc, venue, g, line, seat) {
@@ -165,7 +177,7 @@ export function moveTo(doc, venue, g, line, seat) {
   const count = g.absent ? seatsOf(doc, venue, g.id, line).length : g.n[line];
   const rest = without(doc.seats, (v) => v === key);
   if (rest[seat.id] || doc.blocked.includes(seat.id)) return { error: 'Place déjà prise : touchez une place libre.' };
-  const r = placePart(venue, seat.cat, count, new Set([...Object.keys(rest), ...doc.blocked]), { type: g.type, avoidRows: doc.opts.avoidRows, must: seat, target: seat });
+  const r = placePart(venue, seat.cat, count, new Set([...Object.keys(rest), ...doc.blocked]), { type: g.type, source: g.source, avoidRows: doc.opts.avoidRows, must: seat, target: seat });
   if (r.missing) return { error: `Pas assez de places libres en ${CATS[seat.cat].label}.` };
   r.seats.forEach((x) => { rest[x.id] = key; });
   return { doc: patchGroup({ ...doc, seats: rest }, g.id, { locked: true }), seats: r.seats };

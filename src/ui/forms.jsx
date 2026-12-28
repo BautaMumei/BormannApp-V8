@@ -93,9 +93,12 @@ export function ClientForm({ stats, onSubmit }) {
   const k = Math.min(300, Math.max(0, Math.floor(+tape) || 0));
   return (
     <div>
-      <div className="two">
-        <label className="f">Nombre de personnes<select value={k >= 1 && k <= 20 ? k : ''} onChange={(e) => setTape(e.target.value)}>{!(k >= 1 && k <= 20) && <option value="">Choisir</option>}{Array.from({ length: 20 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
-        <label className="f">Ou tapez le nombre<input type="number" inputMode="numeric" min="1" max="300" value={tape} onFocus={(e) => e.target.select()} onChange={(e) => setTape(e.target.value)} /></label>
+      <div className="f"><label htmlFor="nb-caisse">Nombre de personnes</label>
+        <div className="combo">
+          <input id="nb-caisse" type="number" inputMode="numeric" min="1" max="300" value={tape} onFocus={(e) => e.target.select()} onChange={(e) => setTape(e.target.value)} />
+          <select aria-label="Choisir de 1 à 20" value={k >= 1 && k <= 20 ? k : ''} onChange={(e) => setTape(e.target.value)}>{!(k >= 1 && k <= 20) && <option value="" disabled>{k || 'Choisir'}</option>}{Array.from({ length: 20 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select>
+          <span aria-hidden="true">▾</span>
+        </div>
       </div>
       <label className="f">Nom<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Facultatif" /></label>
       <p className="hint">Touchez la catégorie : les meilleures places libres sont prises aussitôt. Le client est compté comme arrivé et réglé en caisse.</p>

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { getVenue, CAT_KEYS } from '../src/core/venue.js';
 import { optimizeAll, placePart } from '../src/core/placement.js';
 import { CONDAMNEES } from '../src/core/programme.js';
+import * as S from '../src/core/seance.js';
+import { morceaux } from '../src/core/cote.js';
 import { parseList } from '../src/core/parse.js';
 
 const V = getVenue();
@@ -71,10 +73,16 @@ test('balcons, groupe : à partir du 6, les balcons de face restent aux clients'
   assert.ok(grand.length === 130 && grand.every((s) => !/^[45]/.test(s.sector.short)));
 });
 
-test('loges : clients sur 5 à 8, devant de la loge 5 fermé ; groupes par l’arrière', () => {
+test('loges : clients sur 5 à 8, devant de la loge 5 fermé ; groupes et revendeurs dès 9 et 4', () => {
   assert.deepEqual([...new Set(boites(remplir('loge', Array(7).fill(5))))].sort(), ['5', '6', '7', '8']);
   assert.ok(Object.values(remplir('loge', Array(23).fill(5))).flat().every((s) => !/^(L5A|L0)/.test(s.code)));
-  assert.match(boites(remplir('loge', [10], 'groupe'))[0], /^(1|12)$/);
+  assert.match(boites(remplir('loge', [10], 'groupe'))[0], /^(4|9)$/);
+  const nums = (s) => [...new Set(s.map((x) => +x.sector.short))].sort((a, b) => a - b).join();
+  assert.match(nums(remplir('loge', [35], 'groupe').r0), /^(1,2,3,4|9,10,11,12)$/);
+  const fnac = Array.from({ length: 6 }, (_, i) => ({ ...G(`f${i}`, { loge: 5 }, 'client'), source: 'fnac' })), site = { ...G('s', { loge: 5 }, 'client'), source: 'site' };
+  const plan = optimizeAll(V, [...fnac, site], {}, CONDAMNEES);
+  assert.ok(fnac.every((g) => /^(9|4|10|3)$/.test(seatsOf(plan, `${g.id}:loge`)[0].sector.short)));
+  assert.match(seatsOf(plan, 's:loge')[0].sector.short, /^[5-8]$/);
 });
 
 test('sens de remplissage des gradins', () => {
@@ -245,4 +253,29 @@ test('balcons, groupes et anniversaires : dès le 6, balcons voisins, 4 et 5 ouv
   assert.ok(Object.values(o).filter((s) => nums(s)[0] === 6).length >= 1);
   const plein = remplir('balcon', [100, 92], 'groupe');
   assert.equal(Object.values(plein).flat().length, 192, 'tout le monde entre, 4 et 5 compris');
+});
+
+// Cas montré par le cirque : trois groupes remplissent le côté gauche et il manque quelques places
+test('côté : chaque groupe reste d’un seul tenant, seul celui du haut déborde sur FC', () => {
+  for (const tailles of [[28, 29, 33, 89], [30, 30, 30, 30, 30, 28], [25, 31, 40, 45, 38], [60, 60, 55], [22, 24, 26, 28, 30, 20, 18]]) {
+    const d = S.addReservations(S.newSeance({ blocked: CONDAMNEES }), V, tailles.map((n, i) => ({ name: `g${i}`, source: 'groupe', n: { cote: n } }))).doc;
+    const l = d.groups.map((g) => S.seatsOf(d, V, g.id));
+    assert.deepEqual(l.map((x) => x.length), tailles);
+    assert.deepEqual(l.map((x) => morceaux(x).length), tailles.map(() => 1), JSON.stringify(tailles) + d.groups.map((g) => S.whereText(S.seatsOf(d, V, g.id), V)).join(' / '));
+    const fc = l.flat().filter((s) => s.cat === 'face');
+    if (tailles.length === 4) assert.ok(fc.length <= Math.max(0, tailles.reduce((a, b) => a + b) - 178) + 6, `${fc.length} en FC`);
+    assert.ok(fc.every((s) => s.row >= 5));
+  }
+});
+
+test('côté : un ajout resserre les groupes déjà placés, sauf ceux qui sont arrivés', () => {
+  let d = S.newSeance({ blocked: CONDAMNEES });
+  for (const n of [89, 28, 29, 33]) d = S.addReservations(d, V, [{ name: `g${n}`, source: 'groupe', n: { cote: n } }]).doc;
+  for (const g of d.groups) assert.equal(morceaux(S.seatsOf(d, V, g.id)).length, 1, S.whereText(S.seatsOf(d, V, g.id), V));
+  let e = S.newSeance({ blocked: CONDAMNEES });
+  for (const n of [28, 29]) e = S.addReservations(e, V, [{ name: `g${n}`, source: 'groupe', n: { cote: n } }]).doc;
+  e = S.setHere(e, e.groups[0], 28);
+  const avant = S.seatsOf(e, V, e.groups[0].id).map((s) => s.id).sort();
+  for (const n of [89, 33]) e = S.addReservations(e, V, [{ name: `g${n}`, source: 'groupe', n: { cote: n } }]).doc;
+  assert.deepEqual(S.seatsOf(e, V, e.groups[0].id).map((s) => s.id).sort(), avant);
 });
